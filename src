@@ -1,0 +1,589 @@
+# You will need to edit the filenames for code to run
+
+
+import pandas as pd
+from pathlib import Path
+import numpy as np
+import matplotlib.pyplot as plt
+from matplotlib import cm
+import matplotlib.animation as animation
+import matplotlib as mpl 
+from mpl_toolkits.mplot3d import Axes3D  
+plt.rcParams['figure.figsize'] = [12,12]
+plt.rcParams.update({'font.size':12})
+from scipy.integrate import solve_ivp
+from matplotlib import rc
+from scipy.sparse import diags
+import scipy.sparse as sps
+import time
+import sys
+import scipy
+from scipy.linalg import block_diag
+from scipy.sparse import csc_matrix
+from tqdm import tqdm
+import psutil
+import os
+from mpl_toolkits.mplot3d import axes3d
+import matplotlib.pyplot as plotter
+from scipy.interpolate import CubicSpline
+from scipy.optimize import curve_fit
+
+# Set your atmospheric values here e.g., see below
+#H = height taken from e.g., ALc7 model
+#nu_V = # Choose nu_V dimensionless
+#eta = # Choose eta dimensionless
+#eta_C = # Choose eta_C dimensionless
+
+def save_viscous_heating(H,q,n,zmax,sigma,C_freq,dt,i): 
+    N = 6
+    pad = '0'
+    #k2 = int((n+1)/4)
+    spl = CubicSpline(z(n,zmax),q)
+    znew = np.linspace(0,zmax,num = 2001)
+    plt.plot(znew[1:],spl(znew[1:]), label = 'Time = %.0f seconds' %(i), color = 'blue')
+    plt.xlim(-0.2,zmax)
+    #plt.legend()
+    plt.grid()
+    New_folder = 'C:/Users/Filename/
+    New_folder_Viscous_Heating = 'C:/Users/Filename/Viscous_Heating/'
+    plt.xlabel('Height, Mm')
+    plt.ylabel('Dimensionless heating rate')
+    plt.savefig(New_folder_Viscous_Heating + '/time_' + str(i).rjust(N, pad) + '.png')
+    plt.clf()
+    return
+
+def save_ohmic_heating(H,q,n,zmax,sigma,C_freq,dt,i): 
+    N = 6
+    pad = '0'
+    #k2 = int((n+1)/4)
+    spl = CubicSpline(z(n,zmax),q)
+    znew = np.linspace(0,zmax,num = 2001)
+    plt.plot(znew[1:],spl(znew[1:]), label = 'Time = %.0f seconds' %(i), color = 'blue')
+    plt.xlim(-0.2,zmax)
+    #plt.legend()
+    plt.grid()
+    New_folder = 'C:/Users/Filename/
+
+    New_folder_Ohmic_Heating = 'C:/Users/Filename/Ohmic_Heating/'
+    plt.xlabel('Height, Mm')
+    plt.ylabel('Dimensionless heating rate')
+    plt.savefig(New_folder_Ohmic_Heating + '/time_' + str(i).rjust(N, pad) + '.png')
+    plt.clf()
+    return
+
+def x(n):
+    return np.linspace(0,1,n+1)
+len_p = 20
+def z_p(len_p):
+    return np.linspace(0,0.2,len_p)
+def z(n,zmax):
+    return np.linspace(0,zmax,n+1)
+def dx(n):
+    return (x(n)[1]-x(n)[0])
+def dz(n,zmax):
+    return (z(n,zmax)[1]-z(n,zmax)[0])
+def tridiag(c, N): 
+    cc = block_diag(*([c]*N)) 
+    shift = c.shape[1]
+    return cc
+def CFL(n,zmax):
+    return dx(n)*dz(n,zmax)/(1.5*(dx(n) + dz(n,zmax)))
+def save_Colb(H,C_freq,dt,Col_b,n,f,i,driver,vA_set,zmax):
+    nu_V = # Choose nu_V dimensionless
+    eta = # Choose eta dimensionless
+    eta_C = # Choose eta_C dimensionless
+    N = 6
+    pad = '0'
+    spl = CubicSpline(z(n,zmax),Col_b[f].toarray())
+    znew = np.linspace(0,zmax,num = 2001)
+    plt.plot(znew[1:],spl(znew[1:]), label = 'Time = %.0f seconds' %(i), color = 'blue')
+    plt.xlim(-0.2,zmax)
+    plt.grid()
+    plt.xlabel('Height, z')
+    plt.ylabel('Magnetic profile')
+    New_folder = 'C:/Users/Filename/'
+    plt.savefig(New_folder + '/Col_b_frame_' + str(f) + '_time_' + str(i).rjust(N, pad) + '.png')
+    plt.clf()
+    return
+def new_sin_func(n,C_freq,time):
+    Sin_driver_data = np.array([np.sin(omega(C_freq)*time)])
+    row_sin = np.array([0])
+    col_sin = np.array([0])
+    Sin_driver = []
+    for i in range(n+1):
+        Sin_driver.append(csc_matrix((Sin_driver_data, (row_sin, col_sin)), shape = (n+1, n+1))[:,0])
+    return Sin_driver
+def U_source(n,C_freq,time):
+    Cos_driver_data = np.array([omega(C_freq)*np.cos(omega(C_freq)*time)])
+    row_Cos = np.array([0])
+    col_Cos = np.array([0])
+    Cos_driver = []
+    for i in range(n+1):
+        Cos_driver.append(csc_matrix((Cos_driver_data, (row_Cos, col_Cos)), shape = (n+1, n+1))[:,0])
+    return Cos_driver
+def omega(C_freq):
+    return (2*np.pi/C_freq)
+def save_v(H,C_freq,dt,v_centre,n,i,driver,vA_set,zmax):
+    N = 6
+    pad = '0'
+    spl = CubicSpline(z(n,zmax),v_centre)
+    znew = np.linspace(0,zmax,num = 2001)
+    plt.plot(znew[1:],spl(znew[1:]), label = 'Time = %.0f seconds' %(i), color = 'blue')
+    plt.xlim(-0.2,zmax)
+    plt.grid()
+    plt.xlabel('Height, z')
+    plt.ylabel('Velocity profile')
+    New_folder = 'C:/Users/Filename/'
+    plt.savefig(New_folder + '/Velocity_perturbation_time_' + str(i).rjust(N, pad) + '.png')
+    plt.clf()
+    return
+def hl_envelope(dmin, dmax, split, Col_b, n, len_p, driver, H, vA_set, zmax, i, dt, C_freq):
+    frame = int((n+1)/4)
+    spl = CubicSpline(z(n,zmax)[1:],np.concatenate(Col_b[frame].toarray()[1:]))
+    znew = np.linspace(0,zmax,num = 2001)
+    lmin = (np.diff(np.sign(np.diff(spl(znew)))) > 0).nonzero()[0] + 1 
+    lmax = (np.diff(np.sign(np.diff(spl(znew)))) < 0).nonzero()[0] + 1 
+    dmin = 1
+    dmax = 1
+    if False:
+        s_mid = np.mean(spl(znew)) 
+        lmin = lmin[spl(znew)[lmin]<s_mid]
+        lmax = lmax[spl(znew)[lmax]>s_mid]
+    lmin = lmin[[i+np.argmin(spl(znew)[lmin[i:i+dmin]]) for i in range(0,len(lmin),dmin)]]
+    lmax = lmax[[i+np.argmax(spl(znew)[lmax[i:i+dmax]]) for i in range(0,len(lmax),dmax)]]
+    plt.plot(znew[lmin],spl(znew)[lmin],'ro')
+    plt.plot(znew[lmax],spl(znew)[lmax],'ro')
+    spl_min = CubicSpline(znew[lmin],spl(znew)[lmin])
+    znew_min = np.linspace(0,znew[-1],num = 2001)
+    spl_max = CubicSpline(znew[lmax],spl(znew)[lmax])
+    znew_max = np.linspace(0,znew[-1],num = 2001)
+    plt.plot(znew_min,spl_min(znew_min), color = 'blue')
+    plt.plot(znew_max,spl_max(znew_max), color = 'blue')
+    New_folder = 'C:/Users/Filename/'
+    N = 6
+    pad = '0'
+    plt.grid()
+    plt.savefig(New_folder + '/FITTED_CURVE_Col_b_time_' + str(i).rjust(N, pad) + '_.png')
+    plt.clf()
+    txt_file_envelope = New_folder + '/Data_fitted_curve'
+    file = open(txt_file_envelope + '.txt', 'a')
+    file.write('%s = %s' %('znew_max', znew[lmax]))
+    file.write('%s = %s' %('spl_max(znew_max)', spl(znew[lmax])))
+    file.write('%s = %s' %('znew_min', znew[lmin]))
+    file.write('%s = %s' %('spl_max(znew_min)', spl(znew[lmin])))
+    file.close()
+    return
+def PIP_code(H,vA_set,driver,n,C_freq,dt,nsteps,zmax):
+
+# Set the dimensionless Alfven speed profiles
+    if vA_set == 1:
+        vA = np.ones_like(x(n))
+    if vA_set == 2:
+        vA = 0.5*np.cos(2*np.pi*x(n)) + 1
+    if vA_set == 3:    
+        vA = np.ones_like(x(n))
+        sigma = 0.1
+        for i in range(int(len(x(n))/2)):
+            vA[i] = 1 + 0.5*np.tanh((x(n)[i]-0.25)/sigma)   
+        for i in range(int(len(x(n))/2),len(x(n))):
+            vA[i] = 1 - 0.5*np.tanh((x(n)[i]-0.75)/sigma)     
+    if vA_set == 4:    
+        vA = np.ones_like(x(n))
+        sigma = 0.03
+        for i in range(int(len(x(n))/2)):
+            vA[i] = 1 + 0.5*np.tanh((x(n)[i]-0.25)/sigma)   
+        for i in range(int(len(x(n))/2),len(x(n))):
+            vA[i] = 1 - 0.5*np.tanh((x(n)[i]-0.75)/sigma)
+    nu_V = # Choose nu_V dimensionless
+    eta = # Choose eta dimensionless
+    eta_C = # Choose eta_C dimensionless
+    New_folder = 'C:/Users/Filename/'
+    New_folder_Viscous_Heating = 'C:/Users/Filename/Viscous_Heating/'
+    New_folder_Ohmic_Heating = 'C:/Users/Filename/Ohmic_Heating/'
+    os.mkdir(New_folder)
+    os.mkdir(New_folder_Ohmic_Heating)
+    os.mkdir(New_folder_Viscous_Heating)
+    k2 = int((n+1)/4)
+    tl_inter = csc_matrix((n+1,n+1))
+    tl_matrix = tridiag(tl_inter,n+1)
+    col_tr = np.linspace(0,n,n+1)
+    row_tr = np.linspace(0,n,n+1)
+    data_tr = np.linspace(1,1,n+1)
+    tr_inter = csc_matrix((data_tr, (row_tr, col_tr)), shape = (n+1, n+1))
+    tr_matrix = tridiag(tr_inter,n+1)
+    col_br_d = np.linspace(0,n,n+1)
+    row_br_d = np.linspace(0,n,n+1)
+    data_br_d = -2*(((eta_C + nu_V)/dz(n,zmax)**2) + ((eta + nu_V)/dx(n)**2))*np.linspace(1,1,n+1)
+    br_inter_d = csc_matrix((data_br_d, (row_br_d, col_br_d)), shape = (n+1, n+1))
+    col_br_l = np.linspace(0,n-1,n)
+    row_br_l = np.linspace(1,n,n)
+    data_br_l = ((eta_C + nu_V)/dz(n,zmax)**2)*np.linspace(1,1,n)
+    br_inter_l = csc_matrix((data_br_l, (row_br_l, col_br_l)), shape = (n+1, n+1))
+    col_br_r = np.linspace(1,n,n)
+    row_br_r = np.linspace(0,n-1,n)
+    data_br_r = ((eta_C + nu_V)/dz(n,zmax)**2)*np.linspace(1,1,n)
+    br_inter_r = csc_matrix((data_br_r, (row_br_r, col_br_r)), shape = (n+1, n+1))
+    br_inter = br_inter_d + br_inter_r + br_inter_l
+    br_matrix = tridiag(br_inter,n+1)
+    row_br_fr_r = np.linspace(0,n,n+1)
+    col_br_fr_r = np.linspace(0,n,n+1)
+    data_br_fr_r = ((eta + nu_V)/(dx(n)**2))*np.linspace(1,1,n+1)
+    br_fr_r = csc_matrix((data_br_fr_r, (row_br_fr_r, col_br_fr_r)), shape = (n+1, n+1))
+    row_br_fr_l = np.linspace(0,n,n+1)
+    col_br_fr_l = np.linspace(0,n,n+1)
+    data_br_fr_l = ((eta + nu_V)/(dx(n)**2))*np.linspace(1,1,n+1)
+    br_fr_l = csc_matrix((data_br_fr_l, (row_br_fr_l, col_br_fr_l)), shape = (n+1, n+1)) 
+    for i in range(n):
+        br_matrix[i][i+1] += br_fr_r
+    for i in range(1,n+1):
+        br_matrix[i][i-1] += br_fr_l
+    br_matrix[0][n] = br_fr_l
+    br_matrix[n][0] = br_fr_r
+    col_bl_va_d = np.linspace(0,n,n+1)
+    row_bl_va_d = np.linspace(0,n,n+1)
+    data_bl_va_d = -2*(1/dz(n,zmax)**2)*np.linspace(1,1,n+1) 
+    row_bl_va_l = np.linspace(1,n,n)
+    col_bl_va_l = np.linspace(0,n-1,n)
+    data_bl_va_l = (1/dz(n,zmax)**2)*np.linspace(1,1,n) 
+    row_bl_va_r = np.linspace(0,n-1,n)
+    col_bl_va_r = np.linspace(1,n,n)
+    data_bl_va_r = (1/dz(n,zmax)**2)*np.linspace(1,1,n) 
+    bl_inter_va_d = csc_matrix((data_bl_va_d, (row_bl_va_d, col_bl_va_d)), shape = (n+1, n+1))
+    bl_inter_va_l = csc_matrix((data_bl_va_l, (row_bl_va_l, col_bl_va_l)), shape = (n+1, n+1))
+    bl_inter_va_r = csc_matrix((data_bl_va_r, (row_bl_va_r, col_bl_va_r)), shape = (n+1, n+1))
+    bl_inter_va = bl_inter_va_d + bl_inter_va_l + bl_inter_va_r
+    bl_matrix_va = tridiag(bl_inter_va,n+1)
+    for i in range(n+1):
+        bl_matrix_va[i][i] = bl_matrix_va[i][i]*vA[i]**2  
+    col_bl_z4_d = np.linspace(0,n,n+1)
+    row_bl_z4_d = np.linspace(0,n,n+1)
+    data_bl_z4_d = -6*(eta_C*nu_V)*(1/dz(n,zmax)**4)*np.linspace(1,1,n+1)
+    row_bl_z4_l = np.linspace(1,n,n)
+    col_bl_z4_l = np.linspace(0,n-1,n)
+    data_bl_z4_l = 4*(eta_C*nu_V)*(1/dz(n,zmax)**4)*np.linspace(1,1,n) 
+    row_bl_z4_2l = np.linspace(2,n,n-1)
+    col_bl_z4_2l = np.linspace(0,n-2,n-1)
+    data_bl_z4_2l = -(eta_C*nu_V)*(1/dz(n,zmax)**4)*np.linspace(1,1,n-1) 
+    row_bl_z4_r = np.linspace(0,n-1,n)
+    col_bl_z4_r = np.linspace(1,n,n)
+    data_bl_z4_r = 4*(eta_C*nu_V)*(1/dz(n,zmax)**4)*np.linspace(1,1,n)
+    row_bl_z4_2r = np.linspace(0,n-2,n-1)
+    col_bl_z4_2r = np.linspace(2,n,n-1)
+    data_bl_z4_2r = -(eta_C*nu_V)*(1/dz(n,zmax)**4)*np.linspace(1,1,n-1) 
+    bl_inter_z4_d = csc_matrix((data_bl_z4_d, (row_bl_z4_d, col_bl_z4_d)), shape = (n+1, n+1))
+    bl_inter_z4_l = csc_matrix((data_bl_z4_l, (row_bl_z4_l, col_bl_z4_l)), shape = (n+1, n+1))
+    bl_inter_z4_2l = csc_matrix((data_bl_z4_2l, (row_bl_z4_2l, col_bl_z4_2l)), shape = (n+1, n+1))
+    bl_inter_z4_r = csc_matrix((data_bl_z4_r, (row_bl_z4_r, col_bl_z4_r)), shape = (n+1, n+1))
+    bl_inter_z4_2r = csc_matrix((data_bl_z4_2r, (row_bl_z4_2r, col_bl_z4_2r)), shape = (n+1, n+1))
+    bl_inter_z4 = bl_inter_z4_d + bl_inter_z4_l + bl_inter_z4_2l + bl_inter_z4_r + bl_inter_z4_2r
+    bl_matrix_z4 = tridiag(bl_inter_z4,n+1)
+    col_bl_x4_d = np.linspace(0,n,n+1)
+    row_bl_x4_d = np.linspace(0,n,n+1)
+    data_bl_x4_d = -6*(eta*nu_V)*(1/dx(n)**4)*np.linspace(1,1,n+1)
+    bl_inter_x4 = csc_matrix((data_bl_x4_d, (row_bl_x4_d, col_bl_x4_d)), shape = (n+1, n+1))
+    bl_inter_x4 = tridiag(bl_inter_x4,n+1)
+    col_bl_x4_l = np.linspace(0,n,n+1)
+    row_bl_x4_l = np.linspace(0,n,n+1)
+    data_bl_x4_l = 4*(eta*nu_V)*(1/dx(n)**4)*np.linspace(1,1,n+1)                                        
+    col_bl_x4_2l = np.linspace(0,n,n+1)
+    row_bl_x4_2l = np.linspace(0,n,n+1)
+    data_bl_x4_2l = 4*(eta*nu_V)*(1/dx(n)**4)*np.linspace(1,1,n+1)
+    col_bl_x4_r = np.linspace(0,n,n+1)
+    row_bl_x4_r = np.linspace(0,n,n+1)
+    data_bl_x4_r = -(eta*nu_V)*(1/dx(n)**4)*np.linspace(1,1,n+1)
+    col_bl_x4_2r = np.linspace(0,n,n+1)
+    row_bl_x4_2r = np.linspace(0,n,n+1)
+    data_bl_x4_2r = -(eta*nu_V)*(1/dx(n)**4)*np.linspace(1,1,n+1)
+    bl_inter_x4_l = csc_matrix((data_bl_x4_l, (row_bl_x4_l, col_bl_x4_l)), shape = (n+1, n+1))
+    bl_inter_x4_2l = csc_matrix((data_bl_x4_2l, (row_bl_x4_2l, col_bl_x4_2l)), shape = (n+1, n+1))
+    bl_inter_x4_r = csc_matrix((data_bl_x4_r, (row_bl_x4_r, col_bl_x4_r)), shape = (n+1, n+1))
+    bl_inter_x4_2r = csc_matrix((data_bl_x4_2r, (row_bl_x4_2r, col_bl_x4_2r)), shape = (n+1, n+1))
+    bl_matrix_z = bl_matrix_va + bl_matrix_z4
+    for i in range(n):
+        bl_matrix_z[i][i+1] = bl_inter_x4_r
+    for i in range(1,n+1):
+        bl_matrix_z[i][i-1] = bl_inter_x4_l
+    for i in range(n-1):
+        bl_matrix_z[i][i+2] = bl_inter_x4_2r
+    for i in range(2,n+1):
+        bl_matrix_z[i][i-2] = bl_inter_x4_2l
+    bl_matrix_z[0][n] = bl_inter_x4_l
+    bl_matrix_z[n][0] = bl_inter_x4_r
+    bl_matrix_z[0][n-1] = bl_inter_x4_2l
+    bl_matrix_z[n-1][0] = bl_inter_x4_2r
+    bl_matrix_z[1][n] = bl_inter_x4_2l
+    bl_matrix_z[n][1] = bl_inter_x4_2r
+    col_bl_mix_d = np.linspace(0,n,n+1)
+    row_bl_mix_d = np.linspace(0,n,n+1)
+    data_bl_mix_d = -4*(eta*nu_V + eta_C*nu_V)*(1/(dx(n)**2*dz(n,zmax)**2))*np.linspace(1,1,n+1) # entries down the diagonal
+    bl_inter_mix_d = csc_matrix((data_bl_mix_d, (row_bl_mix_d, col_bl_mix_d)), shape = (n+1, n+1))
+    col_bl_mix_l = np.linspace(0,n-1,n)
+    row_bl_mix_l = np.linspace(1,n,n)
+    data_bl_mix_l = 2*(eta*nu_V + eta_C*nu_V)*(1/(dx(n)**2*dz(n,zmax)**2))*np.linspace(1,1,n) # entries to the LEFT of the diagonal
+    bl_inter_mix_l = csc_matrix((data_bl_mix_l, (row_bl_mix_l, col_bl_mix_l)), shape = (n+1, n+1))
+    col_bl_mix_r = np.linspace(1,n,n)
+    row_bl_mix_r = np.linspace(0,n-1,n)
+    data_bl_mix_r = 2*(eta*nu_V + eta_C*nu_V)*(1/(dx(n)**2*dz(n,zmax)**2))*np.linspace(1,1,n) # entries to the RIGHT of the diagonal
+    bl_inter_mix_r = csc_matrix((data_bl_mix_r, (row_bl_mix_r, col_bl_mix_r)), shape = (n+1, n+1))
+    bl_inter_mix_diag_block = bl_inter_mix_d + bl_inter_mix_l + bl_inter_mix_r
+    bl_matrix_mix = tridiag(bl_inter_mix_diag_block,n+1)
+    col_bl_mix_fr_d = np.linspace(0,n,n+1)
+    row_bl_mix_fr_d = np.linspace(0,n,n+1)
+    data_bl_mix_fr_d = 2*(eta*nu_V + eta_C*nu_V)*(1/(dx(n)**2*dz(n,zmax)**2))*np.linspace(1,1,n+1)
+    bl_inter_mix_fr_d = csc_matrix((data_bl_mix_fr_d, (row_bl_mix_fr_d, col_bl_mix_fr_d)), shape = (n+1, n+1))
+    col_bl_mix_fr_l = np.linspace(0,n-1,n)
+    row_bl_mix_fr_l = np.linspace(1,n,n)
+    data_bl_mix_fr_l = -(eta*nu_V + eta_C*nu_V)*(1/(dx(n)**2*dz(n,zmax)**2))*np.linspace(1,1,n)
+    bl_inter_mix_fr_l = csc_matrix((data_bl_mix_fr_l, (row_bl_mix_fr_l, col_bl_mix_fr_l)), shape = (n+1, n+1))
+    col_bl_mix_fr_r = np.linspace(1,n,n)
+    row_bl_mix_fr_r = np.linspace(0,n-1,n)
+    data_bl_mix_fr_r = -(eta*nu_V + eta_C*nu_V)*(1/(dx(n)**2*dz(n,zmax)**2))*np.linspace(1,1,n)
+    bl_inter_mix_fr_r = csc_matrix((data_bl_mix_fr_r, (row_bl_mix_fr_r, col_bl_mix_fr_r)), shape = (n+1, n+1))
+    bl_inter_mix = bl_inter_mix_fr_d + bl_inter_mix_fr_l + bl_inter_mix_fr_r
+    for i in range(n):
+        bl_matrix_mix[i][i+1] = bl_inter_mix
+    for i in range(1,n+1):
+        bl_matrix_mix[i][i-1] = bl_inter_mix
+    bl_matrix_mix[0][n] = bl_inter_mix
+    bl_matrix_mix[n][0] = bl_inter_mix
+    bl_matrix = bl_matrix_z + bl_matrix_mix
+    for i in range(n+1):
+        for j in range(n+1):
+            bl_matrix[i][j] += csc_matrix((n+1,n+1))
+            br_matrix[i][j] += csc_matrix((n+1,n+1))
+    u_data = []
+    col_vec_u0 = []
+    Col_u = []
+    u_initial = []
+    b_initial = []
+    if driver == 1:
+        b_pulse = 1+np.cos(10*np.pi*(z_p(len_p) - 1/10))
+        for i in range((n+1)**2):
+            b_initial.append(0)
+        for i in range(n+1):
+            for j in range(len_p):
+                b_initial[i*(n+1) + j] = b_pulse[j]    
+        for i in range((n+1)**2):
+            u_initial.append(0)
+        for j in range(n+1):
+            for i in range(len_p):
+                u_initial[i + j*(n+1)] = (10*np.pi*vA[j]*np.sin(10*np.pi*(z_p(len_p)[i] - 1/10)))
+    if driver == 2:
+        b_pulse = 1 + np.cos(10*np.pi*(z_p(len_p) - 1/10))
+        b_pulse_2 = -1 - np.cos(10*np.pi*(z_p(len_p) - 3/10))
+        for i in range((n+1)**2):
+            b_initial.append(0)
+        for i in range(n+1):
+            for j in range(len_p):
+                b_initial[i*(n+1) + j] = b_pulse[j]
+            for k in range(len_p,2*len_p):
+                b_initial[i*(n+1) + k] = b_pulse_2[k-len_p]
+        for i in range((n+1)**2):
+            u_initial.append(0)
+        for j in range(n+1):
+            for i in range(len_p):
+                u_initial[i + j*(n+1)] = (10*np.pi*vA[j]*np.sin(10*np.pi*(z_p(len_p)[i] - 1/10)))
+            for k in range(len_p,2*len_p):
+                u_initial[k + j*(n+1)] = -(10*np.pi*vA[j]*np.sin(10*np.pi*(z_p(len_p)[k - len_p] - 3/10))) # THIS IS THE CHANGE THE MINUS SIGN
+    if driver == 3:
+        b_initial = np.zeros((n+1)**2)
+        for i in range((n+1)**2):
+            u_initial.append(0)
+    split = n+1
+    col_b = lambda b_initial, split: [b_initial[i:i+split] for i in range(0, len(b_initial), split)]
+    Col_b_data = col_b(b_initial, split)
+    col_vec_b0 = []
+    Col_b = []
+    row_b0 = np.linspace(0,n,n+1)
+    col_b0 = np.linspace(0,0,n+1)
+    for i in range(n+1):
+        col_vec_b0.append(0)
+    for i in range(n+1):
+        col_vec_b0[i] = csc_matrix((Col_b_data[i], (row_b0, col_b0)), shape = (n+1, n+1))[:,0]
+        Col_b.append(col_vec_b0[i])
+    row_b = np.linspace(0,len(b_initial)-1,len(b_initial))
+    col_b = np.linspace(0,0,len(b_initial))
+    data_b = b_initial
+    u_0 = []
+    for i in range(n+1):
+        for j in range(n+1):
+            u_0.append(u_initial[i*(n+1)+j])
+    col_u = lambda u_0, split: [u_0[i:i+split] for i in range(0, len(u_0), split)]
+    Col_u_data = col_u(u_0, split)
+    row_u0 = np.linspace(0,n,n+1)
+    col_u0 = np.linspace(0,0,n+1)
+    col_vec_u0 = []
+    k = omega(C_freq)/vA
+    #print(k)
+    for i in range(n+1):
+        col_vec_u0.append(0)
+    for i in range(n+1):
+        col_vec_u0[i] = csc_matrix((Col_u_data[i], (row_u0, col_u0)), shape = (n+1, n+1))[:,0]
+        Col_u.append(col_vec_u0[i])
+    k1b = [0]*(n+1)
+    k2b = [0]*(n+1)
+    k3b = [0]*(n+1)
+    k4b = [0]*(n+1)
+    k1u = [0]*(n+1)
+    k2u = [0]*(n+1)
+    k3u = [0]*(n+1)
+    k4u = [0]*(n+1)
+    X,Z = np.meshgrid(x,z)           
+    loading_bar = tqdm(range(nsteps))
+    for i in loading_bar:
+        used_ram = psutil.virtual_memory().percent
+        loading_bar.set_description('Used RAM: %s' % used_ram)
+        del k1u[:],k2u[:],k3u[:],k4u[:],k1b[:],k2b[:],k3b[:],k4b[:]
+        if (i < 2*C_freq) & (i % C_freq == 0):
+            txt_file_envelope = New_folder + '/Col_b_data'
+            file = open(txt_file_envelope + '.txt', 'a')
+            file.write('%s = %s' %('Col_b', Col_b[k2].toarray()))
+            file.close()
+    
+        if (i > 2*C_freq) & (i % C_freq == 0):
+            txt_file_envelope = New_folder + '/Col_b_data'
+            file = open(txt_file_envelope + '.txt', 'a')
+            file.write('%s = %s' %('Col_b', Col_b[k2].toarray()))
+            file.close()
+            hl_envelope(1, 1, False, Col_b, n, len_p, driver, H, vA_set, zmax, i, dt, C_freq)    
+        if i % 10 == 0:
+            for k_frame in ([k2]):
+                save_Colb(H,C_freq,dt,Col_b,n,k_frame,i,driver,vA_set,zmax)
+        for j in range(n+1):
+            k1b = [0]*(n+1)
+            k2b = [0]*(n+1)
+            k3b = [0]*(n+1)
+            k4b = [0]*(n+1)
+            k1u = [0]*(n+1)
+            k2u = [0]*(n+1)
+            k3u = [0]*(n+1)
+            k4u = [0]*(n+1)
+            k1b[j] = dt*tr_matrix[j][j].dot(Col_u[j])
+            k1u[j] = dt*(bl_matrix[j][j].dot(Col_b[j]) + bl_matrix[j][(j-1)%(n+1)].dot(Col_b[(j-1)%(n+1)]) + bl_matrix[j][(j+1)%(n+1)].dot(Col_b[(j+1)%(n+1)]) + bl_matrix[j][(j-2)%(n+1)].dot(Col_b[(j-2)%(n+1)]) + bl_matrix[j][(j+2)%(n+1)].dot(Col_b[(j+2)%(n+1)]) + br_matrix[j][j].dot(Col_u[j]) + br_matrix[j][(j-1)%(n+1)].dot(Col_u[(j-1)%(n+1)]) + br_matrix[j][(j+1)%(n+1)].dot(Col_u[(j+1)%(n+1)]))
+            k2b[j] = dt*tr_matrix[j][j].dot(Col_u[j] + (1/2)*k1u[j])
+            k2u[j] = dt*(bl_matrix[j][j].dot(Col_b[j] + (1/2)*k1b[j]) + bl_matrix[j][(j-1)%(n+1)].dot(Col_b[(j-1)%(n+1)] + (1/2)*k1b[j]) + bl_matrix[j][(j+1)%(n+1)].dot(Col_b[(j+1)%(n+1)] + (1/2)*k1b[j]) + bl_matrix[j][(j-2)%(n+1)].dot(Col_b[(j-2)%(n+1)] + (1/2)*k1b[j]) + bl_matrix[j][(j+2)%(n+1)].dot(Col_b[(j+2)%(n+1)] + (1/2)*k1b[j]) + br_matrix[j][j].dot(Col_u[j] + (1/2)*k1u[j]) + br_matrix[j][(j-1)%(n+1)].dot(Col_u[(j-1)%(n+1)] + (1/2)*k1u[j]) + br_matrix[j][(j+1)%(n+1)].dot(Col_u[(j+1)%(n+1)] + (1/2)*k1u[j])) 
+            k3b[j] = dt*tr_matrix[j][j].dot(Col_u[j] + (1/2)*k2u[j])
+            k3u[j] = dt*(bl_matrix[j][j].dot(Col_b[j] + (1/2)*k2b[j]) + bl_matrix[j][(j-1)%(n+1)].dot(Col_b[(j-1)%(n+1)] + (1/2)*k2b[j]) + bl_matrix[j][(j+1)%(n+1)].dot(Col_b[(j+1)%(n+1)] + (1/2)*k2b[j]) + bl_matrix[j][(j-2)%(n+1)].dot(Col_b[(j-2)%(n+1)] + (1/2)*k2b[j]) + bl_matrix[j][(j+2)%(n+1)].dot(Col_b[(j+2)%(n+1)] + (1/2)*k2b[j]) + br_matrix[j][j].dot(Col_u[j] + (1/2)*k2u[j]) + br_matrix[j][(j-1)%(n+1)].dot(Col_u[(j-1)%(n+1)] + (1/2)*k2u[j]) + br_matrix[j][(j+1)%(n+1)].dot(Col_u[(j+1)%(n+1)] + (1/2)*k2u[j])) 
+            k4b[j] = dt*tr_matrix[j][j].dot(Col_u[j] + k3u[j])
+            k4u[j] = dt*(bl_matrix[j][j].dot(Col_b[j] + k3b[j]) + bl_matrix[j][(j-1)%(n+1)].dot(Col_b[(j-1)%(n+1)] + k3b[j]) + bl_matrix[j][(j+1)%(n+1)].dot(Col_b[(j+1)%(n+1)] + k3b[j]) + bl_matrix[j][(j-2)%(n+1)].dot(Col_b[(j-2)%(n+1)] + k3b[j]) + bl_matrix[j][(j+2)%(n+1)].dot(Col_b[(j+2)%(n+1)] + k3b[j]) + br_matrix[j][j].dot(Col_u[j] + k3u[j]) + br_matrix[j][(j-1)%(n+1)].dot(Col_u[(j-1)%(n+1)] + k3u[j]) + br_matrix[j][(j+1)%(n+1)].dot(Col_u[(j+1)%(n+1)] + k3u[j])) 
+            Col_b[j] += (1/6)*(k1b[j] + 2*k2b[j] + 2*k3b[j] + k4b[j]) + new_sin_func(n,C_freq,i)[j]
+            Col_u[j] += (1/6)*(k1u[j] + 2*k2u[j] + 2*k3u[j] + k4u[j]) + U_source(n,C_freq,i)[j] 
+            
+################################################################################################################################
+#   At this point you need to multiply all the Col_b_k2_p1 by the amplitude of the wave. Although derivatives scale linearly,  #    we are then squaring derivatives and hence need to square the value and this is impossible once combined with others that #    arent. But then what about the dz and dx parts? Or is it that since they are all first order derivs its fine to leave and 
+#    then multiply by amplitude squared after? Either way need to think about how the amplitude of the wave dictates the       #     heating rate.
+#
+###############################################################################################################################
+            
+        #Wl = 1000km needs /8 (C_freq = 80 for n = 100)
+        #Wl = 400km needs /20 (C_freq = 200 for n = 100)            
+        Col_b_k2_p1 = Col_b[(k2+1)%(n+1)].toarray()/20
+        Col_b_k2_m1 = Col_b[(k2-1)%(n+1)].toarray()/20
+        Col_b_k2 = Col_b[k2].toarray()/20
+        
+        Col_b_k2_p2 = Col_b[(k2+2)%(n+1)].toarray()/20
+        Col_b_k2_m2 = Col_b[(k2-2)%(n+1)].toarray()/20
+
+        dbdx_q = np.abs(np.concatenate(Col_b_k2_p1-Col_b_k2_m1))/(2*(x(n)[1]-x(n)[0])) 
+        dbdz_q = np.abs(np.gradient(np.concatenate(Col_b_k2)))/(z(n,zmax)[1]-z(n,zmax)[0])
+        
+        if i % 20 == 0:
+            txt_file_dbdx = New_folder + '/dbdx'
+            txt_file_dbdz = New_folder + '/dbdz'
+            
+            file = open(txt_file_dbdx + ".txt", 'a')
+            file.write('%s = %s\n' %('dbdx', dbdx_q))
+            file.close()
+            
+            file = open(txt_file_dbdz + ".txt", 'a')
+            file.write('%s = %s\n' %('dbdz', dbdz_q))
+            file.close()
+        
+        q_res = eta*dbdx_q**2 + eta_C*dbdz_q**2    #print('q = ',q[k2])
+        
+        d2bdx2_Hv_p1 = np.abs(np.concatenate((Col_b_k2_p2-2*Col_b_k2_p1+Col_b_k2)))/((x(n)[1]-x(n)[0])**2)
+        d2bdx2_Hv_m1 = np.abs(np.concatenate((Col_b_k2-2*Col_b_k2_m1+Col_b_k2_m2)))/((x(n)[1]-x(n)[0])**2)
+        d2bdx2_Hv_centre = np.abs(np.concatenate((Col_b_k2_p1-2*Col_b_k2+Col_b_k2_m1)))/((x(n)[1]-x(n)[0])**2)
+        
+        d2bdz2_Hv_p1 = np.gradient(np.gradient(np.concatenate(Col_b_k2_p1)))/((z(n,zmax)[1]-z(n,zmax)[0])**2)
+        d2bdz2_Hv_m1 = np.gradient(np.gradient(np.concatenate(Col_b_k2_m1)))/((z(n,zmax)[1]-z(n,zmax)[0])**2)
+        d2bdz2_Hv_centre = np.gradient(np.gradient(np.concatenate(Col_b_k2)))/((z(n,zmax)[1]-z(n,zmax)[0])**2)
+        B00 = 1 #Made dimensionless 
+        #print((1/(B0*k[k2+1]
+        #print((eta*d2bdx2_Hv_p1 + eta_C*d2bdz2_Hv_p1))
+        #print((1/(B00*k[k2+1])))
+        #print(np.concatenate(Col_u[k2+1].toarray()))
+        #print(eta*d2bdx2_Hv_p1)
+        #print(eta_C*d2bdz2_Hv_p1)
+                        
+        Col_u_k2 = Col_u[k2].toarray()/20
+        Col_u_k2_p1 = Col_u[k2+1].toarray()/20
+        Col_u_k2_m1 = Col_u[k2-1].toarray()/20
+                
+        v_p1 = (1/(B00*k[k2+1]))*(np.concatenate(Col_u_k2_p1) - eta*d2bdx2_Hv_p1 - eta_C*d2bdz2_Hv_p1)
+        v_m1 = (1/(B00*k[k2-1]))*(np.concatenate(Col_u_k2_m1) - eta*d2bdx2_Hv_m1 - eta_C*d2bdz2_Hv_m1)
+        v_centre = (1/(B00*k[k2]))*(np.concatenate(Col_u_k2) - eta*d2bdx2_Hv_centre - eta_C*d2bdz2_Hv_centre)
+        if i % 10 == 0:
+            save_v(H,C_freq,dt,v_centre,n,i,driver,vA_set,zmax)
+        if i % 20 == 0:
+            txt_file_v_p1 = New_folder + '/v_p1'
+            txt_file_v_m1 = New_folder + '/v_m1'
+            txt_file_v__c = New_folder + '/v_centre'
+            txt_file_col_u = New_folder + '/Col_u'
+            
+            file = open(txt_file_v_p1 + ".txt", 'a')
+            file.write('%s = %s\n' %('v_p1', v_p1))
+            file.close()            
+            
+            file = open(txt_file_v_m1 + ".txt", 'a')
+            file.write('%s = %s\n' %('v_m1', v_m1))
+            file.close()
+            
+            file = open(txt_file_v__c + ".txt", 'a')
+            file.write('%s = %s\n' %('v_centre', v_centre))
+            file.close() 
+        
+            file = open(txt_file_col_u + ".txt", 'a')
+            file.write('%s = %s\n' %('col_u', np.concatenate(Col_u[k2].toarray())))
+            file.close() 
+        
+        
+        dvdx = (v_p1 - v_m1)/(2*(x(n)[1]-x(n)[0]))
+        dvdz = np.gradient(v_centre)/((z(n,zmax)[1]-z(n,zmax)[0]))
+        dvdz_test = (1/B00)*(np.concatenate(Col_u_k2_p1) - eta*d2bdx2_Hv_p1 - eta_C*d2bdz2_Hv_p1)
+        
+        if i % 20 == 0:
+            txt_file_dvdz_test = New_folder + '/dvdz_test'
+            txt_file_dvdz_current = New_folder + '/dvdz_current'
+            txt_file_dvdx_current = New_folder + '/dvdx_current'
+
+            file = open(txt_file_dvdz_test + ".txt", 'a')
+            file.write('%s = %s\n' %('dvdz_test', dvdz_test))
+            file.close() 
+
+            file = open(txt_file_dvdz_current + ".txt", 'a')
+            file.write('%s = %s\n' %('dvdz_current', dvdz))
+            file.close()
+
+            file = open(txt_file_dvdx_current + ".txt", 'a')
+            file.write('%s = %s\n' %('dvdx_current', dvdx))
+            file.close()
+
+        H_v = nu_V*(dvdx**2 + dvdz_test**2)
+        #mu_0 = 4*np.pi*10**-7
+        #q = mu_0*q_res + H_v
+        #q = q_res + H_v
+        if i % 20 == 0:
+            txt_file_Q_res_heating = New_folder_Ohmic_Heating + '/Q_res_Heating'
+            txt_file_Q_Viscous_heating = New_folder_Viscous_Heating + '/Q_Viscous_Heating'
+            save_ohmic_heating(H,q_res,n,zmax,sigma,C_freq,dt,i)
+            save_viscous_heating(H,H_v,n,zmax,sigma,C_freq,dt,i)
+            #save_heating(H,q,n,zmax,sigma,C_freq,dt,i)
+            #if (i > (nsteps-200)) and (i % 10 == 0):
+            file = open(txt_file_Q_res_heating + ".txt", 'a')
+            file.write('%s = %s\n' %('q', q_res))
+            file.close()
+            file = open(txt_file_Q_Viscous_heating + ".txt", 'a')
+            file.write('%s = %s\n' %('q', H_v))
+            file.close()            
+    return
